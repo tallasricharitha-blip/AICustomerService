@@ -71,13 +71,14 @@ export default function Dashboard() {
     }
   }
 
-  const handleGenerateAiResponse = async (key, message) => {
+  const handleGenerateAiResponse = async (ticket) => {
+    const key = ticket.id || ticket.message
     setAiLoading(prev => ({ ...prev, [key]: true }))
     try {
       const res = await fetch('http://localhost:5000/api/generate-response', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message: ticket.message }),
       })
       
       if (!res.ok) {
@@ -87,6 +88,38 @@ export default function Dashboard() {
 
       const data = await res.json()
       setAiResponses(prev => ({ ...prev, [key]: data }))
+
+      // Update Supabase tickets table row for this ticket's id
+      if (ticket.id) {
+        const { error: updateErr } = await supabase
+          .from('tickets')
+          .update({
+            ai_reply: data.reply,
+            sentiment: data.sentiment,
+            priority: data.priority,
+            category: data.category,
+          })
+          .eq('id', ticket.id)
+
+        if (updateErr) {
+          console.warn('Could not update Supabase ticket row:', updateErr.message)
+        } else {
+          // Update local tickets state so UI badges reflect saved fields
+          setTickets(prev =>
+            prev.map(t =>
+              t.id === ticket.id
+                ? {
+                    ...t,
+                    ai_reply: data.reply,
+                    sentiment: data.sentiment,
+                    priority: data.priority,
+                    category: data.category,
+                  }
+                : t
+            )
+          )
+        }
+      }
     } catch (err) {
       console.error('AI Generation Error:', err)
       alert('Error generating AI response: ' + err.message)
@@ -316,51 +349,68 @@ export default function Dashboard() {
                 </p>
               </div>
 
-              {/* AI Copilot Response Generator */}
+              {/* AI Response Section */}
               <div class="mt-4 pt-3 border-t border-slate-800/40">
-                {aiResponses[ticket.id || index] ? (
-                  <div class="p-4 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-3">
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center gap-2 text-indigo-400 text-xs font-semibold">
-                        <Sparkles class="w-4 h-4 text-indigo-400 animate-pulse" />
-                        <span>Gemini AI Copilot {aiResponses[ticket.id || index]._meta?.modelUsed ? `(${aiResponses[ticket.id || index]._meta.modelUsed})` : ''}</span>
-                      </div>
-                      <div class="flex items-center gap-2 text-xs">
-                        <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 capitalize border border-slate-800">
-                          Sentiment: {aiResponses[ticket.id || index].sentiment}
-                        </span>
-                        <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 capitalize border border-slate-800">
-                          Category: {aiResponses[ticket.id || index].category}
-                        </span>
-                      </div>
-                    </div>
+                {(() => {
+                  const key = ticket.id || ticket.message
+                  const aiData = aiResponses[key] || (ticket.ai_reply ? {
+                    reply: ticket.ai_reply,
+                    sentiment: ticket.sentiment,
+                    priority: ticket.priority,
+                    category: ticket.category
+                  } : null)
 
-                    <div>
-                      <span class="text-xs text-slate-400 block mb-1 font-medium">Suggested Draft Reply:</span>
-                      <p class="text-xs text-slate-200 bg-slate-900/80 p-3 rounded-lg border border-slate-800/80 font-mono leading-relaxed">
-                        {aiResponses[ticket.id || index].reply}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => handleGenerateAiResponse(ticket.id || index, ticket.message)}
-                    disabled={aiLoading[ticket.id || index]}
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-950/40 hover:bg-indigo-900/50 border border-indigo-800/50 text-indigo-300 text-xs font-medium transition-all disabled:opacity-50 cursor-pointer"
-                  >
-                    {aiLoading[ticket.id || index] ? (
-                      <>
-                        <Loader2 class="w-3.5 h-3.5 animate-spin" />
-                        <span>Generating AI Response...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles class="w-3.5 h-3.5 text-indigo-400" />
-                        <span>Generate AI Response (Groq Llama 3.3 70B)</span>
-                      </>
-                    )}
-                  </button>
-                )}
+                  if (aiData) {
+                    return (
+                      <div class="p-4 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex items-center gap-2 text-indigo-400 text-xs font-semibold">
+                            <Sparkles class="w-4 h-4 text-indigo-400 animate-pulse" />
+                            <span>AI Response Analysis</span>
+                          </div>
+                          <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800 capitalize">
+                              Sentiment: <strong class="text-white">{aiData.sentiment || 'N/A'}</strong>
+                            </span>
+                            <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800 capitalize">
+                              Priority: <strong class="text-white">{aiData.priority || 'N/A'}</strong>
+                            </span>
+                            <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800 capitalize">
+                              Category: <strong class="text-white">{aiData.category || 'N/A'}</strong>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <span class="text-xs text-slate-400 block mb-1 font-medium">Generated Reply:</span>
+                          <p class="text-xs text-slate-200 bg-slate-900/80 p-3 rounded-lg border border-slate-800/80 font-mono leading-relaxed whitespace-pre-wrap">
+                            {aiData.reply}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  return (
+                    <button
+                      onClick={() => handleGenerateAiResponse(ticket)}
+                      disabled={aiLoading[key]}
+                      class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50 cursor-pointer"
+                    >
+                      {aiLoading[key] ? (
+                        <>
+                          <Loader2 class="w-3.5 h-3.5 animate-spin text-white" />
+                          <span>Generating AI Response...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles class="w-3.5 h-3.5 text-white" />
+                          <span>Generate AI Response</span>
+                        </>
+                      )}
+                    </button>
+                  )
+                })()}
               </div>
 
             </div>
