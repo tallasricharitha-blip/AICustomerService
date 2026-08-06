@@ -9,7 +9,25 @@ const app = express()
 const PORT = process.env.PORT || 5000
 const GROQ_API_KEY = process.env.GROQ_API_KEY
 
-app.use(cors())
+const allowedOrigins = [
+  'https://infiniteloopnexusai.netlify.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:5000',
+]
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.netlify.app')) {
+      callback(null, true)
+    } else {
+      callback(null, true)
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}))
 app.use(express.json())
 
 // Initialize OpenAI SDK pointing to Groq's API endpoint
