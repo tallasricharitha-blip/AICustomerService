@@ -1,5 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { 
+  ResponsiveContainer, 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  Tooltip, 
+  CartesianGrid, 
+  Cell 
+} from 'recharts'
 import { 
   RefreshCw, 
   Search, 
@@ -17,7 +27,8 @@ import {
   Loader2,
   Smile,
   Meh,
-  Frown
+  Frown,
+  BarChart2
 } from 'lucide-react'
 
 export default function Dashboard() {
@@ -128,6 +139,20 @@ export default function Dashboard() {
     }
   }
 
+  const categoryChartData = useMemo(() => {
+    const counts = {}
+    tickets.forEach(ticket => {
+      const cat = ticket.category || 'General Inquiry'
+      counts[cat] = (counts[cat] || 0) + 1
+    })
+    return Object.entries(counts).map(([category, count]) => ({
+      category,
+      count
+    }))
+  }, [tickets])
+
+  const categoryBarColors = ['#6366f1', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899']
+
   const filteredTickets = tickets.filter(ticket => {
     const messageMatch = (ticket.message || '').toLowerCase().includes(searchTerm.toLowerCase())
     const nameMatch = (ticket.customer_name || ticket.name || '').toLowerCase().includes(searchTerm.toLowerCase())
@@ -197,6 +222,52 @@ export default function Dashboard() {
           </button>
         </div>
       </div>
+
+      {/* Category Analytics Chart */}
+      {!loading && categoryChartData.length > 0 && (
+        <div class="glass-card p-6 rounded-2xl mb-8">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <div class="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                <BarChart2 class="w-4 h-4" />
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-white">Tickets by Category</h3>
+                <p class="text-xs text-slate-400">Distribution of loaded tickets grouped by category</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold text-indigo-400">
+              {tickets.length} Total Tickets
+            </span>
+          </div>
+
+          <div class="h-56 w-full pt-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={categoryChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                <XAxis dataKey="category" stroke="#94a3b8" fontSize={11} tickLine={false} />
+                <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0f172a',
+                    borderColor: '#334155',
+                    borderRadius: '12px',
+                    color: '#f8fafc',
+                    fontSize: '12px',
+                    boxShadow: '0 10px 15px -3px rgba(0,0,0,0.5)',
+                  }}
+                  cursor={{ fill: 'rgba(255, 255, 255, 0.03)' }}
+                />
+                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                  {categoryChartData.map((entry, idx) => (
+                    <Cell key={`cell-${idx}`} fill={categoryBarColors[idx % categoryBarColors.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div class="glass-card p-4 rounded-2xl mb-8 flex flex-col md:flex-row gap-4 items-center justify-between">
