@@ -208,7 +208,7 @@ export default function Dashboard() {
         <div>
           <div class="flex items-center gap-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
             <Shield class="w-4 h-4" />
-            <span>Agent Workspace</span>
+            <span>NexusAI Agent Workspace</span>
           </div>
           <h1 class="text-3xl font-extrabold text-white tracking-tight">Support Tickets</h1>
           <p class="text-sm text-slate-400 mt-1">

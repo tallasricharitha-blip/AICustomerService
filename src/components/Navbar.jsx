@@ -33,7 +33,7 @@ export default function Navbar() {
             <LifeBuoy class="w-5 h-5 text-white" />
           </div>
           <span class="font-bold text-lg text-slate-100 tracking-tight">
-            Support<span class="text-indigo-400">Hub</span>
+            Nexus<span class="text-indigo-400">AI</span>
           </span>
         </Link>
 

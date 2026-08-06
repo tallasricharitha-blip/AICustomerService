@@ -27,7 +27,7 @@ export default function App() {
           </Routes>
         </main>
         <footer class="border-t border-slate-800/60 py-6 text-center text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Supabase Desk System. Connected to Supabase Cloud.</p>
+          <p>© {new Date().getFullYear()} NexusAI Support System. Connected to Supabase & Groq AI.</p>
         </footer>
       </div>
     </AuthProvider>

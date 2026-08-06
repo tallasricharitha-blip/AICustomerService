@@ -70,7 +70,7 @@ export default function SubmitTicket() {
       <div class="text-center mb-10">
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold mb-4">
           <MessageSquarePlus class="w-4 h-4" />
-          <span>Support Desk Portal</span>
+          <span>NexusAI Support Portal</span>
         </div>
         <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
           How can we help you today?

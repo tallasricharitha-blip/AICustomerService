@@ -40,9 +40,9 @@ export default function Login() {
           <div class="w-14 h-14 bg-indigo-600/10 border border-indigo-500/20 rounded-2xl flex items-center justify-center mx-auto mb-4 text-indigo-400">
             <ShieldCheck class="w-7 h-7" />
           </div>
-          <h2 class="text-2xl font-bold text-white tracking-tight">Agent Authentication</h2>
+          <h2 class="text-2xl font-bold text-white tracking-tight">NexusAI Agent Authentication</h2>
           <p class="text-xs text-slate-400 mt-1">
-            Sign in with your Supabase Auth support agent credentials
+            Sign in with your support agent credentials to access the NexusAI workspace
           </p>
         </div>
 
