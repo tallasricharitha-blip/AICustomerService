@@ -1,0 +1,373 @@
+import { useState, useEffect } from 'react'
+import { supabase } from '../lib/supabase'
+import { 
+  RefreshCw, 
+  Search, 
+  Filter, 
+  Clock, 
+  User, 
+  Mail, 
+  AlertCircle, 
+  CheckCircle2, 
+  Inbox, 
+  ChevronRight,
+  Shield,
+  Tag,
+  Sparkles,
+  Loader2,
+  Smile,
+  Meh,
+  Frown
+} from 'lucide-react'
+
+export default function Dashboard() {
+  const [tickets, setTickets] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [filterStatus, setFilterStatus] = useState('all')
+  const [filterPriority, setFilterPriority] = useState('all')
+  const [aiLoading, setAiLoading] = useState({})
+  const [aiResponses, setAiResponses] = useState({})
+
+  const fetchTickets = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const { data, error } = await supabase
+        .from('tickets')
+        .select('*')
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      setTickets(data || [])
+    } catch (err) {
+      console.error('Error fetching tickets:', err)
+      setError(err.message || 'Failed to load tickets from Supabase.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchTickets()
+  }, [])
+
+  const updateStatus = async (ticketId, newStatus) => {
+    try {
+      const { error } = await supabase
+        .from('tickets')
+        .update({ status: newStatus })
+        .eq('id', ticketId)
+
+      if (error) throw error
+      
+      setTickets(prev =>
+        prev.map(t => t.id === ticketId ? { ...t, status: newStatus } : t)
+      )
+    } catch (err) {
+      console.error('Error updating status:', err)
+      alert('Failed to update ticket status: ' + err.message)
+    }
+  }
+
+  const handleGenerateAiResponse = async (key, message) => {
+    setAiLoading(prev => ({ ...prev, [key]: true }))
+    try {
+      const res = await fetch('http://localhost:5000/api/generate-response', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      })
+      
+      if (!res.ok) {
+        const errorData = await res.json()
+        throw new Error(errorData.error || 'Failed to generate AI response')
+      }
+
+      const data = await res.json()
+      setAiResponses(prev => ({ ...prev, [key]: data }))
+    } catch (err) {
+      console.error('AI Generation Error:', err)
+      alert('Error generating AI response: ' + err.message)
+    } finally {
+      setAiLoading(prev => ({ ...prev, [key]: false }))
+    }
+  }
+
+  const filteredTickets = tickets.filter(ticket => {
+    const messageMatch = (ticket.message || '').toLowerCase().includes(searchTerm.toLowerCase())
+    const nameMatch = (ticket.customer_name || ticket.name || '').toLowerCase().includes(searchTerm.toLowerCase())
+    const emailMatch = (ticket.customer_email || ticket.email || '').toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesSearch = messageMatch || nameMatch || emailMatch
+
+    const matchesStatus = filterStatus === 'all' || (ticket.status || 'open').toLowerCase() === filterStatus.toLowerCase()
+    const matchesPriority = filterPriority === 'all' || (ticket.priority || 'medium').toLowerCase() === filterPriority.toLowerCase()
+
+    return matchesSearch && matchesStatus && matchesPriority
+  })
+
+  const getPriorityBadge = (priority) => {
+    const val = (priority || 'medium').toLowerCase()
+    switch (val) {
+      case 'urgent':
+        return 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+      case 'high':
+        return 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+      case 'medium':
+        return 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+      case 'low':
+      default:
+        return 'bg-slate-500/20 text-slate-300 border-slate-500/30'
+    }
+  }
+
+  const getStatusBadge = (status) => {
+    const val = (status || 'open').toLowerCase()
+    switch (val) {
+      case 'resolved':
+      case 'closed':
+        return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+      case 'in-progress':
+      case 'in_progress':
+        return 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+      case 'open':
+      default:
+        return 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+    }
+  }
+
+  return (
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      
+      {/* Header & Controls */}
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+        <div>
+          <div class="flex items-center gap-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
+            <Shield class="w-4 h-4" />
+            <span>Agent Workspace</span>
+          </div>
+          <h1 class="text-3xl font-extrabold text-white tracking-tight">Support Tickets</h1>
+          <p class="text-sm text-slate-400 mt-1">
+            Overview of all incoming customer requests from Supabase.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button
+            onClick={fetchTickets}
+            disabled={loading}
+            class="flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition-all disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw class={`w-3.5 h-3.5 text-indigo-400 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div class="glass-card p-4 rounded-2xl mb-8 flex flex-col md:flex-row gap-4 items-center justify-between">
+        {/* Search */}
+        <div class="relative w-full md:w-80">
+          <Search class="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+          <input
+            type="text"
+            placeholder="Search tickets by message, name, email..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            class="w-full pl-10 pr-4 py-2 rounded-xl glass-input text-white text-xs placeholder-slate-500"
+          />
+        </div>
+
+        {/* Filter Dropdowns */}
+        <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          <div class="flex items-center gap-1.5 text-xs text-slate-400">
+            <Filter class="w-3.5 h-3.5 text-slate-500" />
+            <span>Filter:</span>
+          </div>
+
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            class="px-3 py-2 rounded-xl glass-input text-slate-300 text-xs bg-slate-900"
+          >
+            <option value="all">All Statuses</option>
+            <option value="open">Open</option>
+            <option value="in-progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+          </select>
+
+          <select
+            value={filterPriority}
+            onChange={(e) => setFilterPriority(e.target.value)}
+            class="px-3 py-2 rounded-xl glass-input text-slate-300 text-xs bg-slate-900"
+          >
+            <option value="all">All Priorities</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Ticket List / Grid */}
+      {error && (
+        <div class="p-4 rounded-2xl bg-rose-950/40 border border-rose-800/60 text-rose-300 text-sm flex items-center gap-3 mb-6">
+          <AlertCircle class="w-5 h-5 text-rose-400 shrink-0" />
+          <div>
+            <p class="font-semibold">Error Loading Tickets</p>
+            <p class="text-rose-300/90 text-xs">{error}</p>
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div class="py-20 text-center">
+          <RefreshCw class="w-8 h-8 text-indigo-500 animate-spin mx-auto mb-3" />
+          <p class="text-sm text-slate-400">Fetching tickets from Supabase database...</p>
+        </div>
+      ) : filteredTickets.length === 0 ? (
+        <div class="glass-card py-16 text-center rounded-2xl">
+          <Inbox class="w-12 h-12 text-slate-600 mx-auto mb-3" />
+          <h3 class="text-lg font-semibold text-slate-300">No Support Tickets Found</h3>
+          <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            {tickets.length === 0 
+              ? 'No rows exist in the tickets table yet. Try submitting a new ticket from the public form!'
+              : 'No tickets match your search or filter parameters.'}
+          </p>
+        </div>
+      ) : (
+        <div class="grid grid-cols-1 gap-4">
+          {filteredTickets.map((ticket, index) => (
+            <div
+              key={ticket.id || index}
+              class="glass-card p-5 sm:p-6 rounded-2xl hover:border-indigo-500/40 transition-all duration-200 group"
+            >
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-3">
+                
+                {/* User & Contact info */}
+                <div class="flex items-start gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700/60 flex items-center justify-center text-indigo-400 shrink-0 font-bold text-sm">
+                    {(ticket.customer_name || ticket.name || 'U').charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <h3 class="text-base font-semibold text-white group-hover:text-indigo-300 transition-colors">
+                      {ticket.customer_name || ticket.name || 'Anonymous User'}
+                    </h3>
+                    <div class="flex items-center gap-3 text-xs text-slate-400 mt-0.5">
+                      <span class="flex items-center gap-1">
+                        <Mail class="w-3.5 h-3.5 text-slate-500" />
+                        {ticket.customer_email || ticket.email || 'No Email'}
+                      </span>
+                      {ticket.created_at && (
+                        <span class="flex items-center gap-1">
+                          <Clock class="w-3.5 h-3.5 text-slate-500" />
+                          {new Date(ticket.created_at).toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Metadata Badges */}
+                <div class="flex flex-wrap items-center gap-2">
+                  {/* Category */}
+                  {ticket.category && (
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 text-xs font-medium">
+                      <Tag class="w-3 h-3 text-slate-400" />
+                      {ticket.category}
+                    </span>
+                  )}
+
+                  {/* Priority Badge */}
+                  <span class={`px-2.5 py-1 rounded-md border text-xs font-semibold uppercase tracking-wider ${getPriorityBadge(ticket.priority)}`}>
+                    Priority: {ticket.priority || 'Medium'}
+                  </span>
+
+                  {/* Status Badge & Select */}
+                  <div class="relative group/status">
+                    <span class={`px-2.5 py-1 rounded-md border text-xs font-semibold capitalize ${getStatusBadge(ticket.status)}`}>
+                      Status: {ticket.status || 'Open'}
+                    </span>
+                    
+                    {/* Quick status switcher if id exists */}
+                    {ticket.id && (
+                      <select
+                        value={ticket.status || 'open'}
+                        onChange={(e) => updateStatus(ticket.id, e.target.value)}
+                        class="ml-2 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-md px-2 py-1 focus:ring-1 focus:ring-indigo-500"
+                      >
+                        <option value="open">Mark Open</option>
+                        <option value="in-progress">Mark In Progress</option>
+                        <option value="resolved">Mark Resolved</option>
+                        <option value="closed">Mark Closed</option>
+                      </select>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Ticket Message Body */}
+              <div class="mt-3 pt-3 border-t border-slate-800/60">
+                <p class="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">
+                  {ticket.message || 'No message content provided.'}
+                </p>
+              </div>
+
+              {/* AI Copilot Response Generator */}
+              <div class="mt-4 pt-3 border-t border-slate-800/40">
+                {aiResponses[ticket.id || index] ? (
+                  <div class="p-4 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-3">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2 text-indigo-400 text-xs font-semibold">
+                        <Sparkles class="w-4 h-4 text-indigo-400 animate-pulse" />
+                        <span>Gemini AI Copilot {aiResponses[ticket.id || index]._meta?.modelUsed ? `(${aiResponses[ticket.id || index]._meta.modelUsed})` : ''}</span>
+                      </div>
+                      <div class="flex items-center gap-2 text-xs">
+                        <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 capitalize border border-slate-800">
+                          Sentiment: {aiResponses[ticket.id || index].sentiment}
+                        </span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 capitalize border border-slate-800">
+                          Category: {aiResponses[ticket.id || index].category}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <span class="text-xs text-slate-400 block mb-1 font-medium">Suggested Draft Reply:</span>
+                      <p class="text-xs text-slate-200 bg-slate-900/80 p-3 rounded-lg border border-slate-800/80 font-mono leading-relaxed">
+                        {aiResponses[ticket.id || index].reply}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => handleGenerateAiResponse(ticket.id || index, ticket.message)}
+                    disabled={aiLoading[ticket.id || index]}
+                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-950/40 hover:bg-indigo-900/50 border border-indigo-800/50 text-indigo-300 text-xs font-medium transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    {aiLoading[ticket.id || index] ? (
+                      <>
+                        <Loader2 class="w-3.5 h-3.5 animate-spin" />
+                        <span>Generating AI Response...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles class="w-3.5 h-3.5 text-indigo-400" />
+                        <span>Generate AI Response (Groq Llama 3.3 70B)</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+            </div>
+          ))}
+        </div>
+      )}
+
+    </div>
+  )
+}
