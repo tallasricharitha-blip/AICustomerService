@@ -40,6 +40,7 @@ export default function Dashboard() {
   const [filterPriority, setFilterPriority] = useState('all')
   const [aiLoading, setAiLoading] = useState({})
   const [aiResponses, setAiResponses] = useState({})
+  const [statusUpdating, setStatusUpdating] = useState({})
 
   const fetchTickets = async () => {
     setLoading(true)
@@ -65,6 +66,7 @@ export default function Dashboard() {
   }, [])
 
   const updateStatus = async (ticketId, newStatus) => {
+    setStatusUpdating(prev => ({ ...prev, [ticketId]: true }))
     try {
       const { error } = await supabase
         .from('tickets')
@@ -79,6 +81,8 @@ export default function Dashboard() {
     } catch (err) {
       console.error('Error updating status:', err)
       alert('Failed to update ticket status: ' + err.message)
+    } finally {
+      setStatusUpdating(prev => ({ ...prev, [ticketId]: false }))
     }
   }
 
@@ -184,14 +188,15 @@ export default function Dashboard() {
     const val = (status || 'open').toLowerCase()
     switch (val) {
       case 'resolved':
+        return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-semibold shadow-sm'
       case 'closed':
-        return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+        return 'bg-slate-700/30 text-slate-300 border-slate-600/40 font-medium'
       case 'in-progress':
       case 'in_progress':
-        return 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+        return 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40 font-semibold shadow-sm'
       case 'open':
       default:
-        return 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+        return 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-semibold shadow-sm'
     }
   }
 
@@ -390,17 +395,25 @@ export default function Dashboard() {
                   </span>
 
                   {/* Status Badge & Select */}
-                  <div class="relative group/status">
-                    <span class={`px-2.5 py-1 rounded-md border text-xs font-semibold capitalize ${getStatusBadge(ticket.status)}`}>
-                      Status: {ticket.status || 'Open'}
-                    </span>
+                  <div class="relative group/status flex items-center gap-1.5">
+                    {statusUpdating[ticket.id] ? (
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold bg-slate-900 text-amber-300 border-slate-700">
+                        <Loader2 class="w-3 h-3 animate-spin text-amber-400" />
+                        <span>Updating...</span>
+                      </span>
+                    ) : (
+                      <span class={`px-2.5 py-1 rounded-md border text-xs font-semibold capitalize ${getStatusBadge(ticket.status)}`}>
+                        Status: {ticket.status || 'Open'}
+                      </span>
+                    )}
                     
                     {/* Quick status switcher if id exists */}
                     {ticket.id && (
                       <select
                         value={ticket.status || 'open'}
+                        disabled={statusUpdating[ticket.id]}
                         onChange={(e) => updateStatus(ticket.id, e.target.value)}
-                        class="ml-2 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-md px-2 py-1 focus:ring-1 focus:ring-indigo-500"
+                        class="bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-md px-2 py-1 focus:ring-1 focus:ring-amber-500 disabled:opacity-50"
                       >
                         <option value="open">Mark Open</option>
                         <option value="in-progress">Mark In Progress</option>
