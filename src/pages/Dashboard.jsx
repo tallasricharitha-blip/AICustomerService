@@ -90,7 +90,8 @@ export default function Dashboard() {
     const key = ticket.id || ticket.message
     setAiLoading(prev => ({ ...prev, [key]: true }))
     try {
-      const res = await fetch('http://localhost:5000/api/generate-response', {
+      const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+      const res = await fetch(`${baseUrl}/api/generate-response`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: ticket.message }),
